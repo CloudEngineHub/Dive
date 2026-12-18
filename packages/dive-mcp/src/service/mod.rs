@@ -18,7 +18,11 @@ impl DiveDefaultService {
     pub fn new() -> Self {
         let allowed_dirs = Self::load_allowed_dirs().unwrap_or_default();
         Self {
-            http_client: reqwest::Client::new(),
+            // Redirects are followed manually in `fetch` so each hop is checked.
+            http_client: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .expect("reqwest client"),
             tool_router: Self::tool_router_echo()
                 + Self::tool_router_fetch()
                 + Self::tool_router_fs(),
@@ -83,13 +87,12 @@ impl DiveDefaultService {
 #[tool_handler]
 impl ServerHandler for DiveDefaultService {
     fn get_info(&self) -> ServerInfo {
-        ServerInfo {
-            instructions: Some("default mcp server for dive client".into()),
-            capabilities: ServerCapabilities::builder()
+        ServerInfo::new(
+            ServerCapabilities::builder()
                 .enable_tools()
                 .enable_tool_list_changed()
                 .build(),
-            ..Default::default()
-        }
+        )
+        .with_instructions("default mcp server for dive client")
     }
 }
